@@ -45,6 +45,18 @@
                         </div>
                     </div>
 
+                    @if (session('google_notice'))
+                        <div role="status" class="mb-2.5 py-2 px-3 rounded-xl bg-[#FFFBEB] border border-[#FDE68A] text-[#92400E] text-[11.5px] font-medium flex items-center gap-2">
+                            <span class="material-symbols-outlined text-[#D97706] text-[16px] shrink-0">info</span>
+                            <span class="leading-snug">{{ session('google_notice') }}</span>
+                        </div>
+                    @elseif ($errors->any())
+                        <div role="alert" class="mb-2.5 py-2 px-3 rounded-xl bg-[#FEF2F2] border border-[#FECACA] text-[#991B1B] text-[11.5px] font-medium flex items-center gap-2">
+                            <span class="material-symbols-outlined text-[#EF4444] text-[16px] shrink-0">error</span>
+                            <span class="leading-snug">{{ $errors->first() }}</span>
+                        </div>
+                    @endif
+
                     <form action="{{ route('register') }}" method="POST" class="space-y-2.5">
                         @csrf
 

@@ -35,8 +35,6 @@ class AuthController extends Controller
             return $this->redirectBasedOnRole(Auth::user());
         }
 
-        \App\Services\TeknisiCatalogService::ensureSeeded();
-
         return view('pages.auth.login', [
             'googleOAuthEnabled' => $this->isGoogleOAuthEnabled(),
         ]);
@@ -55,8 +53,6 @@ class AuthController extends Controller
         ]);
 
         $remember = $request->boolean('remember');
-
-        \App\Services\TeknisiCatalogService::ensureSeeded();
 
         if (Auth::attempt($credentials, $remember)) {
             if (Auth::user()->isAdmin()) {
@@ -114,6 +110,7 @@ class AuthController extends Controller
         }
 
         $expectedState = (string) $request->session()->pull('google_oauth_state', '');
+        $requestedRole = $request->session()->pull('google_oauth_role', 'customer') === 'teknisi' ? 'teknisi' : 'customer';
         $incomingState = (string) $request->query('state', '');
         if ($expectedState === '' || !hash_equals($expectedState, $incomingState)) {
             return redirect()->route('login')->withErrors([
@@ -174,22 +171,19 @@ class AuthController extends Controller
             }
 
             if (!$user) {
-                $user = User::create([
-                    'name' => $googleName,
+                $request->session()->put('google_verified_email', [
                     'email' => $googleEmail,
-                    'no_telepon' => null,
-                    'role' => 'customer',
-                    'password' => Hash::make(Str::random(32)),
-                    'email_verified_at' => now(),
-                    'privacy_consent_at' => now(),
+                    'name' => $googleName,
+                    'expires_at' => now()->addMinutes(15)->timestamp,
                 ]);
-                $user->assignRole('customer');
 
-                Customer::create([
-                    'user_id' => $user->id,
-                    'nama_lengkap' => $user->name,
-                    'is_address_completed' => false,
-                ]);
+                return redirect()->route('register')
+                    ->withInput([
+                        'name' => $googleName,
+                        'email' => $googleEmail,
+                        'role' => $requestedRole,
+                    ])
+                    ->with('google_notice', "Akun Google ({$googleEmail}) belum terdaftar. Silakan lengkapi data pendaftaran di bawah ini terlebih dahulu.");
             }
 
             Auth::login($user, true);
@@ -319,14 +313,19 @@ class AuthController extends Controller
             }
         }
 
-        $user = DB::transaction(function () use ($validated, $emailNormalized) {
+        $googleSession = $request->session()->get('google_verified_email');
+        $isGoogleVerified = is_array($googleSession)
+            && ($googleSession['email'] ?? '') === $emailNormalized
+            && now()->timestamp <= (int) ($googleSession['expires_at'] ?? 0);
+
+        $user = DB::transaction(function () use ($validated, $emailNormalized, $isGoogleVerified) {
             $user = User::create([
                 'name' => $validated['name'],
                 'email' => $emailNormalized,
                 'no_telepon' => $validated['no_telepon'],
                 'role' => $validated['role'],
                 'password' => Hash::make($validated['password']),
-                'email_verified_at' => $validated['role'] === 'teknisi' ? now() : null,
+                'email_verified_at' => ($validated['role'] === 'teknisi' || $isGoogleVerified) ? now() : null,
                 'privacy_consent_at' => now(),
             ]);
 
@@ -360,6 +359,7 @@ class AuthController extends Controller
         if ($validated['role'] === 'teknisi') {
             $request->session()->forget('teknisi_otp');
         }
+        $request->session()->forget('google_verified_email');
 
         Auth::login($user);
         $request->session()->regenerate();
