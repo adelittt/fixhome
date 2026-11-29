@@ -12,6 +12,8 @@ use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Support\Enums\Alignment;
 use Filament\Support\Enums\VerticalAlignment;
+use Illuminate\Database\Connection;
+use Illuminate\Database\PostgresConnection;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\URL;
@@ -26,6 +28,27 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+        // Ensure boolean bindings serialize as 'true'/'false' strings instead of 0/1 ints
+        // when PDO::ATTR_EMULATE_PREPARES is enabled for Neon PostgreSQL PgBouncer.
+        Connection::resolverFor('pgsql', function ($connection, $database, $prefix, $config) {
+            return new class($connection, $database, $prefix, $config) extends PostgresConnection {
+                public function prepareBindings(array $bindings)
+                {
+                    $grammar = $this->getQueryGrammar();
+
+                    foreach ($bindings as $key => $value) {
+                        if ($value instanceof \DateTimeInterface) {
+                            $bindings[$key] = $value->format($grammar->getDateFormat());
+                        } elseif (is_bool($value)) {
+                            $bindings[$key] = $value ? 'true' : 'false';
+                        }
+                    }
+
+                    return $bindings;
+                }
+            };
+        });
+
         $this->app->singleton('url', function ($app) {
             $routes = $app['router']->getRoutes();
             $app->instance('routes', $routes);

@@ -8,6 +8,7 @@ use App\Models\Teknisi;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -314,42 +315,46 @@ class AuthController extends Controller
             }
         }
 
-        $user = User::create([
-            'name' => $validated['name'],
-            'email' => $emailNormalized,
-            'no_telepon' => $validated['no_telepon'],
-            'role' => $validated['role'],
-            'password' => Hash::make($validated['password']),
-            'email_verified_at' => $validated['role'] === 'teknisi' ? now() : null,
-            'privacy_consent_at' => now(),
-        ]);
+        $user = DB::transaction(function () use ($validated, $emailNormalized) {
+            $user = User::create([
+                'name' => $validated['name'],
+                'email' => $emailNormalized,
+                'no_telepon' => $validated['no_telepon'],
+                'role' => $validated['role'],
+                'password' => Hash::make($validated['password']),
+                'email_verified_at' => $validated['role'] === 'teknisi' ? now() : null,
+                'privacy_consent_at' => now(),
+            ]);
+
+            $user->assignRole($validated['role']);
+
+            if ($validated['role'] === 'customer') {
+                Customer::create([
+                    'user_id' => $user->id,
+                    'nama_lengkap' => $user->name,
+                    'is_address_completed' => false,
+                ]);
+            } else {
+                Teknisi::create([
+                    'user_id' => $user->id,
+                    'nama_lengkap' => $user->name,
+                    'keahlian' => $validated['keahlian'] ?? 'Servis Umum',
+                    'tarif_dasar' => $validated['tarif_dasar'] ?? 75000,
+                    'status_kesiapan' => 'off',
+                    'rating' => 5.0,
+                    'no_ktp' => $validated['no_ktp'] ?? null,
+                    'sertifikasi' => $validated['sertifikasi'] ?? null,
+                    'status_verifikasi' => 'pending',
+                    'latitude' => -6.2155,
+                    'longitude' => 106.8205,
+                ]);
+            }
+
+            return $user;
+        });
 
         if ($validated['role'] === 'teknisi') {
             $request->session()->forget('teknisi_otp');
-        }
-
-        $user->assignRole($validated['role']);
-
-        if ($validated['role'] === 'customer') {
-            Customer::create([
-                'user_id' => $user->id,
-                'nama_lengkap' => $user->name,
-                'is_address_completed' => false,
-            ]);
-        } else {
-            Teknisi::create([
-                'user_id' => $user->id,
-                'nama_lengkap' => $user->name,
-                'keahlian' => $validated['keahlian'] ?? 'Servis Umum',
-                'tarif_dasar' => $validated['tarif_dasar'] ?? 75000,
-                'status_kesiapan' => 'off',
-                'rating' => 5.0,
-                'no_ktp' => $validated['no_ktp'] ?? null,
-                'sertifikasi' => $validated['sertifikasi'] ?? null,
-                'status_verifikasi' => 'pending',
-                'latitude' => -6.2155,
-                'longitude' => 106.8205,
-            ]);
         }
 
         Auth::login($user);
@@ -382,8 +387,18 @@ class AuthController extends Controller
             return redirect()->route('teknisi.dashboard');
         }
 
-        // Customer: jika belum melengkapi alamat, arahkan ke set-address (BR-01)
+        // Customer: pulihkan profil customer jika sempat belum terbuat, lalu arahkan ke set-address (BR-01)
         $customer = $user->customer;
+        if (!$customer && $user->isCustomer()) {
+            $customer = Customer::firstOrCreate(
+                ['user_id' => $user->id],
+                [
+                    'nama_lengkap' => $user->name,
+                    'is_address_completed' => false,
+                ]
+            );
+        }
+
         if ($customer && !$customer->is_address_completed) {
             return redirect()->route('customer.set-address');
         }
