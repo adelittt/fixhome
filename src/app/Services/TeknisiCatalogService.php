@@ -18,7 +18,8 @@ class TeknisiCatalogService
         return [
             [
                 'name' => 'Budi Santoso',
-                'email' => 'budi.teknisi@fixhome.com',
+                'email' => 'budi.fixhome@gmail.com',
+                'legacy_email' => 'budi.teknisi@fixhome.com',
                 'phone' => '085712345671',
                 'foto' => 'images/technicians/teknisi-1.jpg',
                 'keahlian' => 'AC & Pendingin',
@@ -33,7 +34,8 @@ class TeknisiCatalogService
             ],
             [
                 'name' => 'Andi Wijaya',
-                'email' => 'andi.teknisi@fixhome.com',
+                'email' => 'andi.fixhome@gmail.com',
+                'legacy_email' => 'andi.teknisi@fixhome.com',
                 'phone' => '085712345672',
                 'foto' => 'images/technicians/teknisi-2.jpg',
                 'keahlian' => 'Instalasi Listrik',
@@ -48,7 +50,8 @@ class TeknisiCatalogService
             ],
             [
                 'name' => 'Eko Prasetyo',
-                'email' => 'eko.teknisi@fixhome.com',
+                'email' => 'eko.fixhome@gmail.com',
+                'legacy_email' => 'eko.teknisi@fixhome.com',
                 'phone' => '085712345673',
                 'foto' => 'images/technicians/teknisi-3.jpg',
                 'keahlian' => 'Pipa & Saluran Air',
@@ -63,7 +66,8 @@ class TeknisiCatalogService
             ],
             [
                 'name' => 'Hendra Setiawan',
-                'email' => 'hendra.teknisi@fixhome.com',
+                'email' => 'hendra.fixhome@gmail.com',
+                'legacy_email' => 'hendra.teknisi@fixhome.com',
                 'phone' => '085712345674',
                 'foto' => 'images/technicians/teknisi-4.jpg',
                 'keahlian' => 'Atap & Plafon Bocor',
@@ -78,7 +82,8 @@ class TeknisiCatalogService
             ],
             [
                 'name' => 'Rian Kurniawan',
-                'email' => 'rian.teknisi@fixhome.com',
+                'email' => 'rian.fixhome@gmail.com',
+                'legacy_email' => 'rian.teknisi@fixhome.com',
                 'phone' => '085712345675',
                 'foto' => 'images/technicians/teknisi-5.jpg',
                 'keahlian' => 'Pengecatan & Tembok',
@@ -93,7 +98,8 @@ class TeknisiCatalogService
             ],
             [
                 'name' => 'Yusuf Maulana',
-                'email' => 'yusuf.teknisi@fixhome.com',
+                'email' => 'yusuf.fixhome@gmail.com',
+                'legacy_email' => 'yusuf.teknisi@fixhome.com',
                 'phone' => '085712345676',
                 'foto' => 'images/technicians/teknisi-6.jpg',
                 'keahlian' => 'Kunci & Pintu Rusak',
@@ -108,7 +114,8 @@ class TeknisiCatalogService
             ],
             [
                 'name' => 'Dedi Suryadi',
-                'email' => 'dedi.teknisi@fixhome.com',
+                'email' => 'dedi.fixhome@gmail.com',
+                'legacy_email' => 'dedi.teknisi@fixhome.com',
                 'phone' => '085712345677',
                 'foto' => 'images/technicians/teknisi-7.jpg',
                 'keahlian' => 'Kebersihan & Deep Cleaning',
@@ -123,7 +130,8 @@ class TeknisiCatalogService
             ],
             [
                 'name' => 'Fajar Nugroho',
-                'email' => 'fajar.teknisi@fixhome.com',
+                'email' => 'fajar.fixhome@gmail.com',
+                'legacy_email' => 'fajar.teknisi@fixhome.com',
                 'phone' => '085712345678',
                 'foto' => 'images/technicians/teknisi-8.jpg',
                 'keahlian' => 'Pompa Air & Toren',
@@ -138,7 +146,8 @@ class TeknisiCatalogService
             ],
             [
                 'name' => 'Agus Salim',
-                'email' => 'agus.teknisi@fixhome.com',
+                'email' => 'agus.fixhome@gmail.com',
+                'legacy_email' => 'agus.teknisi@fixhome.com',
                 'phone' => '085712345679',
                 'foto' => 'images/technicians/teknisi-9.jpg',
                 'keahlian' => 'Renovasi & Keramik',
@@ -153,7 +162,8 @@ class TeknisiCatalogService
             ],
             [
                 'name' => 'Siti Rahmawati',
-                'email' => 'siti.teknisi@fixhome.com',
+                'email' => 'siti.fixhome@gmail.com',
+                'legacy_email' => 'siti.teknisi@fixhome.com',
                 'phone' => '085712345680',
                 'foto' => 'images/technicians/teknisi-10.jpg',
                 'keahlian' => 'Furniture & Pertukangan Kayu',
@@ -172,7 +182,11 @@ class TeknisiCatalogService
     public static function ensureSeeded(): void
     {
         try {
-            if (Teknisi::ready()->count() >= 10) {
+            $catalogEmails = array_column(self::techniciansData(), 'email');
+            $needsGmailMigration = User::where('email', 'like', '%.teknisi@fixhome.com')->exists();
+            $seededCount = User::whereIn('email', $catalogEmails)->count();
+
+            if (!$needsGmailMigration && $seededCount >= 10 && Teknisi::count() >= 10) {
                 return;
             }
 
@@ -190,26 +204,42 @@ class TeknisiCatalogService
             $hasFotoColumn = Schema::hasColumn('teknisi', 'foto');
 
             foreach (self::techniciansData() as $data) {
-                $user = User::firstOrCreate(
-                    ['email' => $data['email']],
-                    [
+                // Migrate legacy @fixhome.com technician account in-place so existing bookings stay linked
+                $user = User::where('email', $data['email'])->first();
+                if (!$user && !empty($data['legacy_email'])) {
+                    $legacyUser = User::where('email', $data['legacy_email'])->first();
+                    if ($legacyUser) {
+                        $legacyUser->update([
+                            'email' => $data['email'],
+                            'password' => $hashedPassword,
+                            'role' => 'teknisi',
+                        ]);
+                        $user = $legacyUser;
+                    }
+                }
+
+                if (!$user) {
+                    $user = User::create([
                         'name' => $data['name'],
+                        'email' => $data['email'],
                         'password' => $hashedPassword,
                         'role' => 'teknisi',
                         'no_telepon' => $data['phone'],
-                    ]
-                );
+                    ]);
+                }
 
                 if (!$user->hasRole('teknisi')) {
                     $user->assignRole('teknisi');
                 }
 
+                $existingTeknisi = Teknisi::where('user_id', $user->id)->first();
+
                 $payload = [
                     'nama_lengkap' => $data['name'],
                     'keahlian' => $data['keahlian'],
                     'tarif_dasar' => $data['tarif'],
-                    'status_kesiapan' => $data['status'],
-                    'off_start_date' => null,
+                    'status_kesiapan' => $existingTeknisi?->status_kesiapan ?: $data['status'],
+                    'off_start_date' => $existingTeknisi?->off_start_date,
                     'rating' => $data['rating'],
                     'latitude' => $data['lat'],
                     'longitude' => $data['lng'],
@@ -219,7 +249,8 @@ class TeknisiCatalogService
                 ];
 
                 if ($hasFotoColumn) {
-                    $payload['foto'] = $data['foto'];
+                    $existingFoto = (string) ($existingTeknisi?->getRawOriginal('foto') ?? '');
+                    $payload['foto'] = str_starts_with($existingFoto, 'data:image/') ? $existingFoto : $data['foto'];
                 }
 
                 Teknisi::updateOrCreate(['user_id' => $user->id], $payload);

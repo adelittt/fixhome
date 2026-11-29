@@ -35,6 +35,8 @@ class AuthController extends Controller
             return $this->redirectBasedOnRole(Auth::user());
         }
 
+        \App\Services\TeknisiCatalogService::ensureSeeded();
+
         return view('pages.auth.login', [
             'googleOAuthEnabled' => $this->isGoogleOAuthEnabled(),
         ]);
@@ -53,6 +55,8 @@ class AuthController extends Controller
         ]);
 
         $remember = $request->boolean('remember');
+
+        \App\Services\TeknisiCatalogService::ensureSeeded();
 
         if (Auth::attempt($credentials, $remember)) {
             if (Auth::user()->isAdmin()) {
