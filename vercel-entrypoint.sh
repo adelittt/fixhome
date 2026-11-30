@@ -19,7 +19,7 @@ if [ -z "${DATABASE_URL:-}" ] && [ -z "${POSTGRES_URL:-}" ] && [ "${DB_CONNECTIO
         chown www-data:www-data "${DB_FILE}"
     fi
 else
-    # Ensure schema migrations and idempotent 10-technician catalog are synced on live Postgres
+    # Ensure schema migrations and idempotent 3-technician catalog are synced on live Postgres
     php /var/www/html/artisan migrate --force || true
     php /var/www/html/artisan db:seed --class=TeknisiCatalogSeeder --force || true
 fi

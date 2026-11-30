@@ -91,28 +91,31 @@ class TransaksiResource extends Resource
                     ->label('Kode TRX'),
                 Tables\Columns\TextColumn::make('booking.customer.nama_lengkap')
                     ->searchable()
+                    ->wrap()
                     ->label('Customer'),
                 Tables\Columns\TextColumn::make('booking.teknisi.nama_lengkap')
                     ->searchable()
+                    ->wrap()
                     ->label('Teknisi'),
                 Tables\Columns\TextColumn::make('gross_amount')
-                    ->money('IDR', locale: 'id')
+                    ->formatStateUsing(fn ($state): string => 'Rp ' . number_format((float) $state, 0, ',', '.'))
                     ->sortable()
                     ->weight('bold')
                     ->label('Total Nilai'),
                 Tables\Columns\TextColumn::make('komisi_admin')
-                    ->money('IDR', locale: 'id')
+                    ->formatStateUsing(fn ($state): string => 'Rp ' . number_format((float) $state, 0, ',', '.'))
                     ->color('info')
                     ->sortable()
-                    ->label('Komisi 5% (FixHome)'),
+                    ->label('Komisi 5%'),
                 Tables\Columns\TextColumn::make('dana_teknisi')
-                    ->money('IDR', locale: 'id')
+                    ->formatStateUsing(fn ($state): string => 'Rp ' . number_format((float) $state, 0, ',', '.'))
                     ->color('success')
                     ->sortable()
                     ->label('Hak Teknisi (95%)'),
                 Tables\Columns\TextColumn::make('biaya_jarak')
-                    ->money('IDR', locale: 'id')
+                    ->formatStateUsing(fn ($state): string => 'Rp ' . number_format((float) $state, 0, ',', '.'))
                     ->sortable()
+                    ->toggleable(isToggledHiddenByDefault: true)
                     ->label('Biaya Jarak'),
                 Tables\Columns\TextColumn::make('status_pembayaran')
                     ->badge()
@@ -131,6 +134,7 @@ class TransaksiResource extends Resource
                 Tables\Columns\TextColumn::make('paid_at')
                     ->dateTime('d M Y, H:i')
                     ->sortable()
+                    ->toggleable(isToggledHiddenByDefault: true)
                     ->label('Waktu Bayar'),
             ])
             ->filters([
@@ -142,7 +146,9 @@ class TransaksiResource extends Resource
                     ]),
             ])
             ->actions([
-                Tables\Actions\EditAction::make(),
+                Tables\Actions\ActionGroup::make([
+                    Tables\Actions\EditAction::make(),
+                ])->tooltip('Aksi'),
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([

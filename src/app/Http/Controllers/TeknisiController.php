@@ -19,6 +19,10 @@ class TeknisiController extends Controller
             abort(403, 'Profil teknisi tidak ditemukan.');
         }
 
+        if (filled($user->name) && $teknisi->nama_lengkap !== $user->name) {
+            $teknisi->updateQuietly(['nama_lengkap' => $user->name]);
+        }
+
         // Hitung total saldo akumulasi 95% dari transaksi yang lunas (BR-04)
         $totalPendapatan = Transaksi::whereHas('booking', function ($q) use ($teknisi) {
             $q->where('teknisi_id', $teknisi->id);
@@ -121,7 +125,12 @@ class TeknisiController extends Controller
 
     public function wallet()
     {
-        $teknisi = Auth::user()->teknisi;
+        $user = Auth::user();
+        $teknisi = $user->teknisi;
+
+        if ($teknisi && filled($user->name) && $teknisi->nama_lengkap !== $user->name) {
+            $teknisi->updateQuietly(['nama_lengkap' => $user->name]);
+        }
 
         $transaksis = Transaksi::whereHas('booking', function ($q) use ($teknisi) {
             $q->where('teknisi_id', $teknisi->id);

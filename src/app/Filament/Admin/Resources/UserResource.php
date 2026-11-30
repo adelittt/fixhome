@@ -104,6 +104,7 @@ class UserResource extends Resource
                     ->searchable(),
                 Tables\Columns\TextColumn::make('name')
                     ->sortable()
+                    ->wrap()
                     ->searchable(),
                 Tables\Columns\ImageColumn::make('avatar_url')
                     ->defaultImageUrl(url('https://www.gravatar.com/avatar/64e1b8d34f425d19e1ee2ea7236d3028?d=mp&r=g&s=250'))
@@ -111,6 +112,7 @@ class UserResource extends Resource
                     ->circular(),
                 Tables\Columns\TextColumn::make('email')
                     ->sortable()
+                    ->wrap()
                     ->searchable(),
                 Tables\Columns\TextColumn::make('roles.name')
                     ->badge()
@@ -126,10 +128,11 @@ class UserResource extends Resource
                 //
             ])
             ->actions([
-                Tables\Actions\ViewAction::make(),
-                Tables\Actions\EditAction::make(),
-                Tables\Actions\DeleteAction::make(),
-
+                Tables\Actions\ActionGroup::make([
+                    Tables\Actions\ViewAction::make(),
+                    Tables\Actions\EditAction::make(),
+                    Tables\Actions\DeleteAction::make(),
+                ])->tooltip('Aksi'),
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([

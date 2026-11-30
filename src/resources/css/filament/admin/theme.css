@@ -28,11 +28,37 @@
     --fh-on-surface-variant: #4b5563;
 }
 
-/* Base Canvas: Clean warm off-white, zero distracting blobs */
+/* Base Canvas: Clean warm off-white, zero distracting blobs & no horizontal scroll */
+html {
+    overflow-x: clip !important;
+    max-width: 100%;
+}
+
 body.fi-body {
     background-color: var(--fh-bg) !important;
     color: var(--fh-on-surface);
     background-image: none !important;
+    overflow-x: clip !important;
+    max-width: 100%;
+}
+
+.fi-layout {
+    max-width: 100% !important;
+    overflow-x: clip !important;
+}
+
+.fi-main-ctn {
+    min-width: 0 !important;
+    max-width: 100% !important;
+    overflow-x: clip !important;
+}
+
+.fi-main,
+.fi-page,
+.fi-ta,
+.fi-ta-ctn {
+    min-width: 0;
+    max-width: 100%;
 }
 
 /* Topbar: Crisp white hairline */
@@ -211,7 +237,47 @@ body.fh-sidebar-resizing {
     color: var(--fh-on-surface-variant) !important;
 }
 
-/* Table Header & Rows */
+/* Table Header & Rows — Fit 100% Width Without Horizontal Scroll */
+.fi-ta-ctn {
+    overflow: hidden;
+}
+
+.fi-ta-content {
+    overflow-x: hidden !important;
+}
+
+.fi-ta-table {
+    width: 100% !important;
+    table-layout: auto;
+}
+
+@media (min-width: 1024px) {
+    .fi-ta-header-cell {
+        padding: 0.75rem 0.625rem !important;
+        white-space: nowrap;
+    }
+
+    .fi-ta-header-cell:first-of-type {
+        padding-left: 1rem !important;
+    }
+
+    .fi-ta-header-cell:last-of-type {
+        padding-right: 1rem !important;
+    }
+
+    .fi-ta-cell .fi-ta-text {
+        padding: 0.75rem 0.625rem !important;
+    }
+
+    .fi-ta-cell:first-of-type {
+        padding-left: 0.5rem !important;
+    }
+
+    .fi-ta-cell:last-of-type {
+        padding-right: 0.75rem !important;
+    }
+}
+
 .fi-ta-header-ctn {
     border-bottom: 1px solid var(--fh-border) !important;
 }
@@ -222,10 +288,10 @@ body.fh-sidebar-resizing {
 
 .fi-ta-header-cell-label {
     color: var(--fh-on-surface-variant) !important;
-    font-size: 0.75rem !important;
+    font-size: 0.72rem !important;
     font-weight: 700 !important;
     text-transform: uppercase;
-    letter-spacing: 0.04em;
+    letter-spacing: 0.03em;
 }
 
 .fi-ta-row:hover {

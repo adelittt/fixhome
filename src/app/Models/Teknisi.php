@@ -51,9 +51,37 @@ class Teknisi extends Model
             return asset(ltrim($this->foto, '/'));
         }
 
+        if ($this->relationLoaded('user') || $this->user_id) {
+            $userAvatar = $this->user?->avatar_url;
+            if (!empty($userAvatar)) {
+                if (
+                    str_starts_with($userAvatar, 'data:image/')
+                    || str_starts_with($userAvatar, 'http://')
+                    || str_starts_with($userAvatar, 'https://')
+                ) {
+                    return $userAvatar;
+                }
+
+                return asset('storage/' . ltrim($userAvatar, '/'));
+            }
+        }
+
         $index = ((max(1, (int) ($this->id ?? 1)) - 1) % 10) + 1;
 
         return asset("images/technicians/teknisi-{$index}.jpg");
+    }
+
+    protected static function booted(): void
+    {
+        static::saved(function (self $teknisi): void {
+            if (!$teknisi->wasChanged('nama_lengkap') || !filled($teknisi->nama_lengkap) || !$teknisi->user_id) {
+                return;
+            }
+
+            Model::withoutEvents(function () use ($teknisi): void {
+                $teknisi->user()->update(['name' => $teknisi->nama_lengkap]);
+            });
+        });
     }
 
     protected $hidden = [

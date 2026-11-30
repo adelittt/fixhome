@@ -15,6 +15,10 @@ class ProfileController extends Controller
         $customer = $user->customer;
         $teknisi = $user->teknisi;
 
+        if ($teknisi && filled($user->name) && $teknisi->nama_lengkap !== $user->name) {
+            $teknisi->updateQuietly(['nama_lengkap' => $user->name]);
+        }
+
         return view('pages.customer.profile', compact('user', 'customer', 'teknisi'));
     }
 

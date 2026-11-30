@@ -95,9 +95,11 @@ class BookingResource extends Resource
                     ->sortable(),
                 Tables\Columns\TextColumn::make('customer.nama_lengkap')
                     ->searchable()
+                    ->wrap()
                     ->label('Customer'),
                 Tables\Columns\TextColumn::make('teknisi.nama_lengkap')
                     ->searchable()
+                    ->wrap()
                     ->label('Teknisi'),
                 Tables\Columns\TextColumn::make('jadwal')
                     ->dateTime('d M Y, H:i')
@@ -120,11 +122,12 @@ class BookingResource extends Resource
                     ->sortable()
                     ->label('Jarak'),
                 Tables\Columns\TextColumn::make('biaya_jarak')
-                    ->money('IDR', locale: 'id')
+                    ->formatStateUsing(fn ($state): string => 'Rp ' . number_format((float) $state, 0, ',', '.'))
                     ->sortable()
+                    ->toggleable(isToggledHiddenByDefault: true)
                     ->label('Biaya Jarak'),
                 Tables\Columns\TextColumn::make('total_biaya')
-                    ->money('IDR', locale: 'id')
+                    ->formatStateUsing(fn ($state): string => 'Rp ' . number_format((float) $state, 0, ',', '.'))
                     ->sortable()
                     ->weight('bold')
                     ->label('Total Biaya'),
@@ -141,7 +144,9 @@ class BookingResource extends Resource
                     ]),
             ])
             ->actions([
-                Tables\Actions\EditAction::make(),
+                Tables\Actions\ActionGroup::make([
+                    Tables\Actions\EditAction::make(),
+                ])->tooltip('Aksi'),
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([

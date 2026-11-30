@@ -8,6 +8,7 @@ use Filament\Models\Contracts\FilamentUser;
 use Filament\Models\Contracts\HasAvatar;
 use Filament\Panel;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Database\Eloquent\Relations\HasOne;
@@ -57,6 +58,37 @@ class User extends Authenticatable implements FilamentUser, HasAvatar
             'password' => 'hashed',
             'no_telepon' => SafeEncrypted::class,
         ];
+    }
+
+    protected static function booted(): void
+    {
+        static::saved(function (self $user): void {
+            $nameChanged = $user->wasChanged('name') && filled($user->name);
+            $avatarChanged = $user->wasChanged('avatar_url');
+
+            if (!$nameChanged && !$avatarChanged) {
+                return;
+            }
+
+            Model::withoutEvents(function () use ($user, $nameChanged, $avatarChanged): void {
+                if ($nameChanged && $user->customer()->exists()) {
+                    $user->customer()->update(['nama_lengkap' => $user->name]);
+                }
+
+                if ($user->teknisi()->exists()) {
+                    $teknisiUpdates = [];
+                    if ($nameChanged) {
+                        $teknisiUpdates['nama_lengkap'] = $user->name;
+                    }
+                    if ($avatarChanged && (empty($user->avatar_url) || str_starts_with((string) $user->avatar_url, 'data:image/'))) {
+                        $teknisiUpdates['foto'] = $user->avatar_url;
+                    }
+                    if (!empty($teknisiUpdates)) {
+                        $user->teknisi()->update($teknisiUpdates);
+                    }
+                }
+            });
+        });
     }
 
     public function getAvatarDisplayUrlAttribute(): ?string

@@ -81,6 +81,7 @@ class TeknisiResource extends Resource
                                 'Pipa & Saluran Air' => 'Pipa & Saluran Air',
                                 'Atap & Plafon Bocor' => 'Atap & Plafon Bocor',
                                 'Pengecatan & Tembok' => 'Pengecatan & Tembok',
+                                'Kebersihan & Deep Cleaning' => 'Kebersihan & Deep Cleaning',
                                 'Kunci & Pintu Rusak' => 'Kunci & Pintu Rusak',
                             ])
                             ->required()
@@ -124,6 +125,7 @@ class TeknisiResource extends Resource
                 Tables\Columns\TextColumn::make('nama_lengkap')
                     ->searchable()
                     ->sortable()
+                    ->wrap()
                     ->weight('bold')
                     ->label('Nama Teknisi'),
                 Tables\Columns\TextColumn::make('keahlian')
@@ -142,9 +144,11 @@ class TeknisiResource extends Resource
                     ->label('Verifikasi (KF-12)'),
                 Tables\Columns\TextColumn::make('no_ktp')
                     ->searchable()
+                    ->fontFamily('mono')
+                    ->size(Tables\Columns\TextColumn\TextColumnSize::ExtraSmall)
                     ->label('No. KTP'),
                 Tables\Columns\TextColumn::make('tarif_dasar')
-                    ->money('IDR', locale: 'id')
+                    ->formatStateUsing(fn ($state): string => 'Rp ' . number_format((float) $state, 0, ',', '.'))
                     ->sortable()
                     ->label('Tarif Dasar'),
                 Tables\Columns\TextColumn::make('status_kesiapan')
@@ -156,7 +160,8 @@ class TeknisiResource extends Resource
                     })
                     ->label('Kesiapan'),
                 Tables\Columns\TextColumn::make('rating')
-                    ->numeric()
+                    ->numeric(decimalPlaces: 1)
+                    ->alignCenter()
                     ->sortable()
                     ->label('Rating ★'),
             ])
@@ -175,47 +180,55 @@ class TeknisiResource extends Resource
             ])
             ->defaultSort('created_at', 'desc')
             ->actions([
-                Tables\Actions\Action::make('verifikasi')
-                    ->label('Setujui')
-                    ->icon('heroicon-o-check-badge')
-                    ->color('success')
-                    ->requiresConfirmation()
-                    ->modalHeading('Konfirmasi Verifikasi Mitra Teknisi')
-                    ->modalDescription('Teknisi yang disetujui akan langsung aktif (READY) dan muncul di pencarian customer.')
-                    ->visible(fn (Teknisi $record): bool => $record->status_verifikasi !== 'verified')
-                    ->action(function (Teknisi $record): void {
-                        $record->update([
-                            'status_verifikasi' => 'verified',
-                            'status_kesiapan' => 'ready',
-                        ]);
+                Tables\Actions\ActionGroup::make([
+                    Tables\Actions\Action::make('verifikasi')
+                        ->label('Setujui')
+                        ->icon('heroicon-o-check-badge')
+                        ->color('success')
+                        ->requiresConfirmation()
+                        ->modalHeading('Konfirmasi Verifikasi Mitra Teknisi')
+                        ->modalDescription('Teknisi yang disetujui akan langsung aktif (READY) dan muncul di pencarian customer.')
+                        ->visible(fn (Teknisi $record): bool => $record->status_verifikasi !== 'verified')
+                        ->action(function (Teknisi $record): void {
+                            $record->update([
+                                'status_verifikasi' => 'verified',
+                                'status_kesiapan' => 'ready',
+                            ]);
 
-                        Notification::make()
-                            ->title('Mitra teknisi disetujui')
-                            ->body("{$record->nama_lengkap} sekarang terverifikasi dan siap menerima pesanan.")
-                            ->success()
-                            ->send();
-                    }),
-                Tables\Actions\Action::make('tolak')
-                    ->label('Tolak')
-                    ->icon('heroicon-o-x-circle')
-                    ->color('danger')
-                    ->requiresConfirmation()
-                    ->modalHeading('Tolak Pendaftaran Mitra Teknisi')
-                    ->modalDescription('Teknisi yang ditolak tidak akan tampil di pencarian customer dan tidak dapat menerima order.')
-                    ->visible(fn (Teknisi $record): bool => $record->status_verifikasi === 'pending')
-                    ->action(function (Teknisi $record): void {
-                        $record->update([
-                            'status_verifikasi' => 'rejected',
-                            'status_kesiapan' => 'off',
-                        ]);
+                            Notification::make()
+                                ->title('Mitra teknisi disetujui')
+                                ->body("{$record->nama_lengkap} sekarang terverifikasi dan siap menerima pesanan.")
+                                ->success()
+                                ->send();
+                        }),
+                    Tables\Actions\Action::make('tolak')
+                        ->label('Tolak')
+                        ->icon('heroicon-o-x-circle')
+                        ->color('danger')
+                        ->requiresConfirmation()
+                        ->modalHeading('Tolak Pendaftaran Mitra Teknisi')
+                        ->modalDescription('Teknisi yang ditolak tidak akan tampil di pencarian customer dan tidak dapat menerima order.')
+                        ->visible(fn (Teknisi $record): bool => $record->status_verifikasi === 'pending')
+                        ->action(function (Teknisi $record): void {
+                            $record->update([
+                                'status_verifikasi' => 'rejected',
+                                'status_kesiapan' => 'off',
+                            ]);
 
-                        Notification::make()
-                            ->title('Pendaftaran teknisi ditolak')
-                            ->body("Pengajuan {$record->nama_lengkap} telah ditolak.")
-                            ->danger()
-                            ->send();
-                    }),
-                Tables\Actions\EditAction::make(),
+                            Notification::make()
+                                ->title('Pendaftaran teknisi ditolak')
+                                ->body("Pengajuan {$record->nama_lengkap} telah ditolak.")
+                                ->danger()
+                                ->send();
+                        }),
+                    Tables\Actions\EditAction::make(),
+                    Tables\Actions\DeleteAction::make()
+                        ->after(function (Teknisi $record): void {
+                            if ($record->user && $record->user->role === 'teknisi') {
+                                $record->user->delete();
+                            }
+                        }),
+                ])->tooltip('Aksi'),
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([

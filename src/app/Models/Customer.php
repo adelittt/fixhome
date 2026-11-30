@@ -28,6 +28,19 @@ class Customer extends Model
         'is_address_completed' => 'boolean',
     ];
 
+    protected static function booted(): void
+    {
+        static::saved(function (self $customer): void {
+            if (!$customer->wasChanged('nama_lengkap') || !filled($customer->nama_lengkap) || !$customer->user_id) {
+                return;
+            }
+
+            Model::withoutEvents(function () use ($customer): void {
+                $customer->user()->update(['name' => $customer->nama_lengkap]);
+            });
+        });
+    }
+
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);

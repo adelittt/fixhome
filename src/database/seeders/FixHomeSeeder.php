@@ -113,12 +113,12 @@ class FixHomeSeeder extends Seeder
             ]
         );
 
-        // 4. Data 10 Mitra Teknisi dengan 10 Kategori Berbeda + Foto Profil
+        // 4. Data 3 Mitra Teknisi Utama (Cindy, Asahi, Jamaludin)
         (new TeknisiCatalogSeeder())->run();
 
         // 5. Data Transaksi & Booking Contoh (Mendukung Pembuktian KF-05 s/d KF-14)
-        $budiTeknisi = Teknisi::where('nama_lengkap', 'Budi Santoso')->first();
-        $rianTeknisi = Teknisi::where('nama_lengkap', 'Rian Kurniawan')->first();
+        $budiTeknisi = Teknisi::where('nama_lengkap', 'like', '%Jamaludin%')->first();
+        $rianTeknisi = Teknisi::where('nama_lengkap', 'like', '%Asahi%')->first();
         $adityaCust = Customer::where('nama_lengkap', 'Aditya Pratama')->first();
 
         if ($budiTeknisi && $adityaCust) {
