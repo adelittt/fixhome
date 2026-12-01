@@ -48,11 +48,13 @@ class BookingResource extends Resource
                             ->label('Jadwal Kunjungan'),
                         Forms\Components\Select::make('status_order')
                             ->options([
-                                'pending_payment' => 'Menunggu Pembayaran',
+                                'pending_confirmation' => 'Menunggu Konfirmasi Teknisi',
+                                'pending_payment' => 'Diterima (Menunggu Pembayaran)',
                                 'paid' => 'Sudah Dibayar (Menunggu Teknisi)',
                                 'otw' => 'Teknisi Dalam Perjalanan (OTW)',
                                 'working' => 'Sedang Dikerjakan (Working)',
                                 'completed' => 'Pekerjaan Selesai (Completed)',
+                                'rejected' => 'Ditolak Teknisi (Rejected)',
                                 'cancelled' => 'Dibatalkan (Cancelled)',
                             ])
                             ->required()
@@ -108,11 +110,13 @@ class BookingResource extends Resource
                 Tables\Columns\TextColumn::make('status_order')
                     ->badge()
                     ->color(fn (string $state): string => match ($state) {
+                        'pending_confirmation' => 'warning',
                         'pending_payment' => 'gray',
                         'paid' => 'info',
                         'otw' => 'primary',
                         'working' => 'warning',
                         'completed' => 'success',
+                        'rejected' => 'danger',
                         'cancelled' => 'danger',
                         default => 'gray',
                     })

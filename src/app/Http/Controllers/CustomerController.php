@@ -217,9 +217,9 @@ class CustomerController extends Controller
             ['name' => 'Kunci & Pintu', 'icon' => 'key', 'tag' => 'Kunci & Pintu Rusak', 'color' => 'bg-purple-100 text-purple-700'],
         ];
 
-        // Pesanan aktif jika ada
+        // Pesanan aktif jika ada (termasuk menunggu konfirmasi teknisi & notifikasi penolakan terbaru)
         $activeBooking = Booking::where('customer_id', $customer->id)
-            ->whereIn('status_order', ['pending_payment', 'paid', 'otw', 'working'])
+            ->whereIn('status_order', ['pending_confirmation', 'pending_payment', 'paid', 'otw', 'working', 'rejected'])
             ->latest()
             ->with(['teknisi', 'transaksi'])
             ->first();

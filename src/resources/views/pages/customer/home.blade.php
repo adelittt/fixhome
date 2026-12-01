@@ -20,24 +20,37 @@
             <!-- Active Order Banner (Clean Minimalist Card) -->
             @if($activeBooking)
                 @php
+                    $isPendingConfirmation = $activeBooking->status_order === 'pending_confirmation';
                     $isPendingPayment = $activeBooking->status_order === 'pending_payment';
+                    $isRejected = $activeBooking->status_order === 'rejected';
                     $statusLabel = match ($activeBooking->status_order) {
-                        'pending_payment' => 'Menunggu Pembayaran',
+                        'pending_confirmation' => 'Menunggu Konfirmasi Teknisi',
+                        'pending_payment' => 'Diterima · Menunggu Pembayaran',
+                        'rejected' => 'Pesanan Ditolak Teknisi',
                         'paid' => 'Lunas · Menunggu Teknisi',
                         'otw' => 'Teknisi Sedang OTW',
                         'working' => 'Sedang Dikerjakan',
                         default => ucfirst(str_replace('_', ' ', $activeBooking->status_order)),
                     };
+                    $accentBorder = $isRejected
+                        ? 'border-l-red-500'
+                        : (($isPendingPayment || $isPendingConfirmation) ? 'border-l-[#F59E0B]' : 'border-l-[#16A34A]');
+                    $iconBoxClass = $isRejected
+                        ? 'bg-red-100 text-red-700'
+                        : (($isPendingPayment || $isPendingConfirmation) ? 'bg-[#FEF3C7] text-[#B45309]' : 'bg-[#F0FDF4] text-[#16A34A]');
+                    $badgeClass = $isRejected
+                        ? 'bg-red-100 text-red-700'
+                        : (($isPendingPayment || $isPendingConfirmation) ? 'bg-[#FEF3C7] text-[#92400E]' : 'bg-[#DCFCE7] text-[#15803D]');
                 @endphp
-                <div class="rounded-[18px] bg-white border border-[#E5E7EB] {{ $isPendingPayment ? 'border-l-4 border-l-[#F59E0B]' : 'border-l-4 border-l-[#16A34A]' }} shadow-[0_2px_12px_rgba(17,24,39,0.04)] px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div class="rounded-[18px] bg-white border border-[#E5E7EB] border-l-4 {{ $accentBorder }} shadow-[0_2px_12px_rgba(17,24,39,0.04)] px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div class="flex items-start gap-3.5 min-w-0">
-                        <div class="w-10 h-10 rounded-xl {{ $isPendingPayment ? 'bg-[#FEF3C7] text-[#B45309]' : 'bg-[#F0FDF4] text-[#16A34A]' }} flex items-center justify-center shrink-0 mt-0.5">
-                            <span class="material-symbols-outlined text-[20px]">{{ $isPendingPayment ? 'payments' : 'engineering' }}</span>
+                        <div class="w-10 h-10 rounded-xl {{ $iconBoxClass }} flex items-center justify-center shrink-0 mt-0.5">
+                            <span class="material-symbols-outlined text-[20px]">{{ $isRejected ? 'cancel' : ($isPendingConfirmation ? 'hourglass_top' : ($isPendingPayment ? 'payments' : 'engineering')) }}</span>
                         </div>
                         <div class="min-w-0">
                             <div class="flex flex-wrap items-center gap-2">
-                                <span class="text-[11px] font-bold uppercase tracking-wider text-[#6B7280]">Pesanan Aktif</span>
-                                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold {{ $isPendingPayment ? 'bg-[#FEF3C7] text-[#92400E]' : 'bg-[#DCFCE7] text-[#15803D]' }}">
+                                <span class="text-[11px] font-bold uppercase tracking-wider text-[#6B7280]">{{ $isRejected ? 'Notifikasi Pesanan' : 'Pesanan Aktif' }}</span>
+                                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold {{ $badgeClass }}">
                                     {{ $statusLabel }}
                                 </span>
                             </div>
@@ -45,12 +58,24 @@
                                 {{ $activeBooking->teknisi->nama_lengkap }}
                                 <span class="font-normal text-[#6B7280]">&middot; {{ $activeBooking->teknisi->keahlian }}</span>
                             </h3>
-                            <p class="text-[12.5px] text-[#6B7280] truncate max-w-xl mt-0.5">{{ $activeBooking->deskripsi_kerusakan }}</p>
+                            <p class="text-[12.5px] {{ $isRejected ? 'text-red-700' : 'text-[#6B7280]' }} truncate max-w-xl mt-0.5">
+                                {{ $isRejected ? ($activeBooking->alasan_penolakan ?: 'Mitra teknisi sedang tidak tersedia pada jadwal tersebut.') : $activeBooking->deskripsi_kerusakan }}
+                            </p>
                         </div>
                     </div>
 
                     <div class="flex items-center gap-2 shrink-0">
-                        @if($isPendingPayment)
+                        @if($isPendingConfirmation)
+                            <a href="{{ route('customer.orders') }}" class="px-4 py-2.5 bg-white border border-[#E5E7EB] hover:border-[#16A34A] text-[#374151] hover:text-[#15803D] rounded-xl text-xs font-semibold transition-all inline-flex items-center justify-center gap-1.5">
+                                <span class="material-symbols-outlined text-[16px]">receipt_long</span>
+                                <span>Lihat Status</span>
+                            </a>
+                        @elseif($isRejected)
+                            <a href="{{ route('customer.technicians') }}" class="px-4 py-2.5 bg-[#16A34A] hover:bg-[#15803D] text-white rounded-xl text-xs font-semibold transition-all inline-flex items-center justify-center gap-1.5 shadow-xs">
+                                <span class="material-symbols-outlined text-[16px]">search</span>
+                                <span>Pilih Teknisi Lain</span>
+                            </a>
+                        @elseif($isPendingPayment)
                             <a href="{{ route('booking.payment', $activeBooking->id) }}" class="px-4 py-2.5 bg-[#16A34A] hover:bg-[#15803D] text-white rounded-xl text-xs font-semibold transition-all inline-flex items-center justify-center gap-1.5 shadow-xs">
                                 <span class="material-symbols-outlined text-[16px]">qr_code_2</span>
                                 <span>Bayar Sekarang</span>

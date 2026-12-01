@@ -81,6 +81,7 @@ Route::middleware(['auth'])->group(function () {
 Route::middleware(['auth'])->name('teknisi.')->group(function () {
     Route::get('/d1e5a9', [TeknisiController::class, 'dashboard'])->name('dashboard');
     Route::post('/d1e5a9/t', [TeknisiController::class, 'toggleStatus'])->name('toggle-status');
+    Route::post('/d1e5a9/r/{bookingId}', [TeknisiController::class, 'respondToOrder'])->name('order-respond');
     Route::post('/j3c6f2/{bookingId}', [TeknisiController::class, 'updateJobStatus'])->name('job-status');
     Route::post('/o9a4b7/{bookingId}', [TeknisiController::class, 'updateJobStatus'])->name('order-status');
     Route::get('/w7f2d6', [TeknisiController::class, 'wallet'])->name('wallet');

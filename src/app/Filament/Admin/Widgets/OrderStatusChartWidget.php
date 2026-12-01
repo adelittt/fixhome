@@ -22,11 +22,13 @@ class OrderStatusChartWidget extends ChartWidget
             ->pluck('total', 'status_order');
 
         $statuses = [
+            'pending_confirmation' => ['label' => 'Menunggu Konfirmasi', 'color' => '#F59E0B'],
             'pending_payment' => ['label' => 'Menunggu Bayar', 'color' => '#FACC15'],
             'paid' => ['label' => 'Lunas (Siap OTW)', 'color' => '#4ADE80'],
             'otw' => ['label' => 'Teknisi OTW', 'color' => '#22C55E'],
             'working' => ['label' => 'Sedang Dikerjakan', 'color' => '#16A34A'],
             'completed' => ['label' => 'Selesai', 'color' => '#15803D'],
+            'rejected' => ['label' => 'Ditolak Teknisi', 'color' => '#F87171'],
             'cancelled' => ['label' => 'Dibatalkan', 'color' => '#EF4444'],
         ];
 

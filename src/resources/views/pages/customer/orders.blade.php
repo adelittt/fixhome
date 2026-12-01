@@ -30,11 +30,17 @@
                     <button type="button" onclick="filterStatus('active', this)" class="status-tab px-4 py-2 rounded-full font-semibold transition-all bg-surface text-on-surface-variant hover:text-primary shadow-[-3px_-3px_8px_#FFFFFF,3px_3px_8px_#D2D2D2] shrink-0">
                         Sedang Berjalan (<span id="count-active">{{ $bookings->whereIn('status_order', ['otw', 'working'])->count() }}</span>)
                     </button>
+                    <button type="button" onclick="filterStatus('pending_confirmation', this)" class="status-tab px-4 py-2 rounded-full font-semibold transition-all bg-surface text-on-surface-variant hover:text-primary shadow-[-3px_-3px_8px_#FFFFFF,3px_3px_8px_#D2D2D2] shrink-0">
+                        Menunggu Konfirmasi (<span id="count-confirm">{{ $bookings->where('status_order', 'pending_confirmation')->count() }}</span>)
+                    </button>
                     <button type="button" onclick="filterStatus('pending_payment', this)" class="status-tab px-4 py-2 rounded-full font-semibold transition-all bg-surface text-on-surface-variant hover:text-primary shadow-[-3px_-3px_8px_#FFFFFF,3px_3px_8px_#D2D2D2] shrink-0">
                         Menunggu Bayar (<span id="count-pending">{{ $bookings->where('status_order', 'pending_payment')->count() }}</span>)
                     </button>
                     <button type="button" onclick="filterStatus('completed', this)" class="status-tab px-4 py-2 rounded-full font-semibold transition-all bg-surface text-on-surface-variant hover:text-primary shadow-[-3px_-3px_8px_#FFFFFF,3px_3px_8px_#D2D2D2] shrink-0">
                         Selesai (<span id="count-completed">{{ $bookings->where('status_order', 'completed')->count() }}</span>)
+                    </button>
+                    <button type="button" onclick="filterStatus('rejected', this)" class="status-tab px-4 py-2 rounded-full font-semibold transition-all bg-surface text-on-surface-variant hover:text-primary shadow-[-3px_-3px_8px_#FFFFFF,3px_3px_8px_#D2D2D2] shrink-0">
+                        Ditolak (<span id="count-rejected">{{ $bookings->where('status_order', 'rejected')->count() }}</span>)
                     </button>
                 </div>
             </div>
@@ -68,10 +74,20 @@
                                     <span class="w-1.5 h-1.5 rounded-full bg-primary animate-pulse"></span>
                                     <span>Sedang Dikerjakan</span>
                                 </span>
+                            @elseif($booking->status_order === 'pending_confirmation')
+                                <span class="px-3 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800 flex items-center gap-1.5">
+                                    <span class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-ping"></span>
+                                    <span>Menunggu Konfirmasi Teknisi</span>
+                                </span>
                             @elseif($booking->status_order === 'pending_payment')
-                                <span class="px-3 py-1 rounded-full text-xs font-bold bg-error-container text-on-error-container flex items-center gap-1.5">
-                                    <span class="w-1.5 h-1.5 rounded-full bg-error animate-ping"></span>
-                                    <span>Menunggu Pembayaran</span>
+                                <span class="px-3 py-1 rounded-full text-xs font-bold bg-secondary-container text-primary flex items-center gap-1.5">
+                                    <span class="w-1.5 h-1.5 rounded-full bg-primary animate-pulse"></span>
+                                    <span>Diterima &middot; Menunggu Pembayaran</span>
+                                </span>
+                            @elseif($booking->status_order === 'rejected')
+                                <span class="px-3 py-1 rounded-full text-xs font-bold bg-red-100 text-red-700 flex items-center gap-1.5">
+                                    <span class="w-1.5 h-1.5 rounded-full bg-red-600"></span>
+                                    <span>Ditolak Teknisi</span>
                                 </span>
                             @else
                                 <span class="px-3 py-1 rounded-full text-xs font-bold neu-inset-sm text-primary">{{ ucfirst($booking->status_order) }}</span>
@@ -100,8 +116,33 @@
                         </div>
 
                         <!-- Card Footer Action -->
+                        @if($booking->status_order === 'rejected')
+                            <div class="p-3.5 rounded-2xl bg-red-50 border border-red-200 text-red-800 text-xs flex items-start gap-2.5">
+                                <span class="material-symbols-outlined text-[18px] text-red-600 shrink-0 mt-0.5">error</span>
+                                <div>
+                                    <span class="font-bold block">Pesanan Ditolak oleh {{ $booking->teknisi->nama_lengkap }}</span>
+                                    <span class="text-red-700">{{ $booking->alasan_penolakan ?: 'Mitra teknisi sedang tidak tersedia pada jadwal yang dipilih.' }}</span>
+                                </div>
+                            </div>
+                        @elseif($booking->status_order === 'pending_confirmation')
+                            <div class="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-xs flex items-start gap-2.5">
+                                <span class="material-symbols-outlined text-[18px] text-amber-600 shrink-0 mt-0.5">hourglass_top</span>
+                                <div>
+                                    <span class="font-bold block">Menunggu Konfirmasi Mitra Teknisi</span>
+                                    <span class="text-amber-800">Tombol pembayaran Midtrans akan aktif otomatis segera setelah {{ $booking->teknisi->nama_lengkap }} menerima pesanan Anda.</span>
+                                </div>
+                            </div>
+                        @endif
+
                         <div class="pt-3 border-t border-outline-variant/40 flex flex-col sm:flex-row items-center justify-end gap-2.5">
-                            @if($booking->status_order === 'pending_payment')
+                            @if($booking->status_order === 'pending_confirmation')
+                                <span class="text-xs font-semibold text-amber-700">Menunggu respon teknisi...</span>
+                            @elseif($booking->status_order === 'rejected')
+                                <a href="{{ route('customer.technicians') }}" class="w-full sm:w-auto px-6 py-2.5 neu-btn-primary text-xs gap-1.5">
+                                    <span>Pilih Teknisi Lain</span>
+                                    <span class="material-symbols-outlined text-[17px]">arrow_forward</span>
+                                </a>
+                            @elseif($booking->status_order === 'pending_payment')
                                 <a href="{{ route('booking.payment', $booking->id) }}" class="w-full sm:w-auto px-6 py-2.5 neu-btn-primary text-xs gap-1.5">
                                     <span>Lanjutkan Pembayaran</span>
                                     <span class="material-symbols-outlined text-[17px]">arrow_forward</span>

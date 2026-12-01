@@ -18,6 +18,8 @@ class Booking extends Model
         'jadwal',
         'deskripsi_kerusakan',
         'catatan_perbaikan',
+        'alasan_penolakan',
+        'responded_at',
         'status_order',
         'jarak_km',
         'biaya_layanan',
@@ -27,6 +29,7 @@ class Booking extends Model
 
     protected $casts = [
         'jadwal' => 'datetime',
+        'responded_at' => 'datetime',
         'jarak_km' => 'decimal:2',
         'biaya_layanan' => 'decimal:2',
         'biaya_jarak' => 'decimal:2',
@@ -66,6 +69,21 @@ class Booking extends Model
     public function ulasan(): HasOne
     {
         return $this->hasOne(Ulasan::class);
+    }
+
+    public function isPendingConfirmation(): bool
+    {
+        return $this->status_order === 'pending_confirmation';
+    }
+
+    public function isRejected(): bool
+    {
+        return $this->status_order === 'rejected';
+    }
+
+    public function isAwaitingPayment(): bool
+    {
+        return $this->status_order === 'pending_payment';
     }
 
     /**

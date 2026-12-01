@@ -133,6 +133,104 @@
 
             </div>
 
+            <!-- INCOMING ORDERS: Terima / Tolak Pesanan (Sesuai Activity Diagram) -->
+            <div class="space-y-4">
+                <div class="flex items-center justify-between flex-wrap gap-2">
+                    <div class="flex items-center gap-2.5">
+                        <h2 class="font-headline-sm text-primary font-bold font-recoleta">Pesanan Masuk — Perlu Konfirmasi</h2>
+                        @if($incomingOrders->count() > 0)
+                            <span class="w-2.5 h-2.5 rounded-full bg-amber-500 animate-ping"></span>
+                        @endif
+                    </div>
+                    <span class="px-3.5 py-1 rounded-full {{ $incomingOrders->count() > 0 ? 'bg-amber-100 text-amber-800 border border-amber-200' : 'neu-inset-sm text-on-surface-variant' }} text-xs font-bold">
+                        {{ $incomingOrders->count() }} Menunggu Konfirmasi
+                    </span>
+                </div>
+
+                @if($incomingOrders->isNotEmpty())
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                        @foreach($incomingOrders as $incoming)
+                            <div class="neu-card p-6 space-y-4 border-l-4 border-l-amber-500">
+                                <div class="flex items-center justify-between pb-3 border-b border-outline-variant/40 text-xs">
+                                    <div class="flex items-center gap-2">
+                                        <span class="font-mono text-primary font-bold">#BK-{{ str_pad($incoming->id, 5, '0', STR_PAD_LEFT) }}</span>
+                                        <span class="text-outline-variant">&bull;</span>
+                                        <span class="text-on-surface-variant">{{ \Carbon\Carbon::parse($incoming->jadwal)->translatedFormat('d M Y, H:i') }} WIB</span>
+                                    </div>
+                                    <span class="px-3 py-1 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800">
+                                        PESANAN BARU
+                                    </span>
+                                </div>
+
+                                <div class="space-y-2">
+                                    <div class="flex items-start justify-between gap-3">
+                                        <div>
+                                            <h3 class="font-title-sm text-primary font-bold font-butler">{{ $incoming->customer->nama_lengkap }}</h3>
+                                            <p class="text-xs text-on-surface-variant mt-0.5">📍 {{ $incoming->customer->alamat_lengkap }}</p>
+                                            <p class="text-[11px] text-secondary font-semibold mt-0.5">Jarak estimasi: {{ number_format((float) $incoming->jarak_km, 1) }} km</p>
+                                        </div>
+                                        <div class="text-right shrink-0">
+                                            <span class="text-[10px] text-outline block">Hak Bersih (95%)</span>
+                                            <span class="text-sm font-extrabold text-primary">Rp {{ number_format((float) $incoming->total_biaya * 0.95, 0, ',', '.') }}</span>
+                                            <span class="text-[10px] text-on-surface-variant block">Total: Rp {{ number_format((float) $incoming->total_biaya, 0, ',', '.') }}</span>
+                                        </div>
+                                    </div>
+
+                                    <div class="p-3.5 neu-inset text-xs text-on-surface font-medium space-y-1">
+                                        <div><span class="font-bold text-primary">Keluhan:</span> {{ $incoming->deskripsi_kerusakan }}</div>
+                                        @if($incoming->catatan_perbaikan)
+                                            <div class="text-on-surface-variant"><span class="font-semibold">Catatan:</span> {{ $incoming->catatan_perbaikan }}</div>
+                                        @endif
+                                    </div>
+                                </div>
+
+                                <div class="pt-3 border-t border-outline-variant/40 flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+                                    <form action="{{ route('teknisi.order-respond', $incoming->id) }}" method="POST" class="flex-1">
+                                        @csrf
+                                        <input type="hidden" name="decision" value="accept" />
+                                        <button type="submit" class="w-full py-2.5 px-4 rounded-full bg-primary-container hover:opacity-95 text-on-primary text-xs font-bold shadow-[0_6px_14px_rgba(22,163,74,0.24)] transition-all flex items-center justify-center gap-1.5">
+                                            <span class="material-symbols-outlined text-[16px]">check_circle</span>
+                                            <span>Terima Pesanan</span>
+                                        </button>
+                                    </form>
+                                    <button type="button"
+                                            onclick="openRejectModal({{ $incoming->id }}, '{{ route('teknisi.order-respond', $incoming->id) }}', '#BK-{{ str_pad($incoming->id, 5, '0', STR_PAD_LEFT) }}', @js($incoming->customer->nama_lengkap))"
+                                            class="py-2.5 px-4 rounded-full bg-red-50 hover:bg-red-100 border border-red-200 text-red-700 text-xs font-bold transition-all flex items-center justify-center gap-1.5">
+                                        <span class="material-symbols-outlined text-[16px]">cancel</span>
+                                        <span>Tolak Pesanan</span>
+                                    </button>
+                                </div>
+                            </div>
+                        @endforeach
+                    </div>
+                @else
+                    <div class="p-6 text-center neu-inset rounded-[22px] text-xs text-on-surface-variant">
+                        Belum ada pesanan masuk baru yang menunggu konfirmasi Anda.
+                    </div>
+                @endif
+
+                @if($awaitingPaymentOrders->isNotEmpty())
+                    <div class="neu-card p-5 space-y-3 border-l-4 border-l-secondary">
+                        <div class="flex items-center justify-between gap-2">
+                            <h3 class="text-xs font-bold uppercase tracking-wider text-primary">Diterima &middot; Menunggu Pembayaran Pelanggan (Midtrans)</h3>
+                            <span class="px-2.5 py-0.5 rounded-full bg-secondary-container text-primary text-[11px] font-bold">{{ $awaitingPaymentOrders->count() }} Order</span>
+                        </div>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                            @foreach($awaitingPaymentOrders as $waiting)
+                                <div class="p-3.5 neu-inset text-xs flex items-center justify-between gap-3">
+                                    <div class="min-w-0">
+                                        <span class="font-mono font-bold text-primary">#BK-{{ str_pad($waiting->id, 5, '0', STR_PAD_LEFT) }}</span>
+                                        <span class="text-on-surface-variant"> &bull; {{ $waiting->customer->nama_lengkap }}</span>
+                                        <p class="text-[11px] text-outline truncate mt-0.5">{{ \Carbon\Carbon::parse($waiting->jadwal)->translatedFormat('d M Y, H:i') }} WIB &middot; Rp {{ number_format((float) $waiting->total_biaya, 0, ',', '.') }}</p>
+                                    </div>
+                                    <span class="px-2.5 py-1 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-[10px] font-bold shrink-0">Menunggu Bayar</span>
+                                </div>
+                            @endforeach
+                        </div>
+                    </div>
+                @endif
+            </div>
+
             <!-- 2-Column: Active Jobs & Recent Completed -->
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-space-lg items-start">
 
@@ -219,6 +317,45 @@
                     </div>
                 </div>
 
+            </div>
+        </div>
+
+        <!-- Reject Order Modal -->
+        <div id="reject-modal" class="fixed inset-0 bg-primary/40 backdrop-blur-sm z-50 flex items-center justify-center p-4 opacity-0 pointer-events-none transition-all duration-300">
+            <div class="neu-card-lg max-w-md w-full p-6 space-y-4">
+                <div class="flex items-center justify-between pb-3 border-b border-outline-variant/40">
+                    <div>
+                        <h3 class="font-headline-sm text-red-700 font-bold font-recoleta">Tolak Pesanan Masuk</h3>
+                        <p id="reject-modal-subtitle" class="text-[11px] text-on-surface-variant mt-0.5">#BK-00000</p>
+                    </div>
+                    <button type="button" onclick="closeRejectModal()" class="w-8 h-8 rounded-full neu-btn-secondary text-primary text-lg">&times;</button>
+                </div>
+
+                <form id="reject-order-form" method="POST" action="" class="space-y-4">
+                    @csrf
+                    <input type="hidden" name="decision" value="reject" />
+
+                    <div class="space-y-2">
+                        <label class="block text-xs font-bold text-primary">Pilih Alasan Cepat (Opsional)</label>
+                        <div class="flex flex-wrap gap-1.5">
+                            <button type="button" onclick="setRejectReason('Jadwal sudah terisi pesanan lain.')" class="px-3 py-1.5 rounded-full neu-inset-sm text-[11px] font-semibold text-on-surface-variant hover:text-primary">Jadwal bentrok</button>
+                            <button type="button" onclick="setRejectReason('Lokasi di luar jangkauan layanan saat ini.')" class="px-3 py-1.5 rounded-full neu-inset-sm text-[11px] font-semibold text-on-surface-variant hover:text-primary">Lokasi terlalu jauh</button>
+                            <button type="button" onclick="setRejectReason('Sedang berhalangan / istirahat hari ini.')" class="px-3 py-1.5 rounded-full neu-inset-sm text-[11px] font-semibold text-on-surface-variant hover:text-primary">Sedang berhalangan</button>
+                        </div>
+                    </div>
+
+                    <div class="space-y-1.5">
+                        <label for="alasan_penolakan" class="block text-xs font-bold text-primary">Alasan Penolakan (Dikirim ke Customer)</label>
+                        <textarea id="alasan_penolakan" name="alasan_penolakan" rows="3" maxlength="500"
+                                  placeholder="Tulis alasan singkat agar pelanggan dapat memilih teknisi lain..."
+                                  class="w-full p-3.5 rounded-2xl neu-inset text-xs text-on-surface focus:outline-none"></textarea>
+                    </div>
+
+                    <div class="flex items-center gap-2.5 pt-1">
+                        <button type="button" onclick="closeRejectModal()" class="flex-1 py-2.5 rounded-full neu-btn-secondary text-xs font-bold text-primary">Batal</button>
+                        <button type="submit" class="flex-1 py-2.5 rounded-full bg-red-600 hover:bg-red-700 text-white text-xs font-bold transition-all">Konfirmasi Tolak</button>
+                    </div>
+                </form>
             </div>
         </div>
 
@@ -363,6 +500,25 @@
             .catch(() => {
                 showToast('Gagal', 'Gagal memperbarui status order.', '⚠️');
             });
+        }
+
+        function openRejectModal(bookingId, actionUrl, bookingCode, customerName) {
+            const form = document.getElementById('reject-order-form');
+            const sub = document.getElementById('reject-modal-subtitle');
+            const textarea = document.getElementById('alasan_penolakan');
+            if (form) form.action = actionUrl;
+            if (sub) sub.textContent = `${bookingCode} • ${customerName}`;
+            if (textarea) textarea.value = '';
+            document.getElementById('reject-modal').classList.remove('opacity-0', 'pointer-events-none');
+        }
+
+        function closeRejectModal() {
+            document.getElementById('reject-modal').classList.add('opacity-0', 'pointer-events-none');
+        }
+
+        function setRejectReason(reason) {
+            const textarea = document.getElementById('alasan_penolakan');
+            if (textarea) textarea.value = reason;
         }
 
         function openPolicyModal() {

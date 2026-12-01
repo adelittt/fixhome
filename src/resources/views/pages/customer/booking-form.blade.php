@@ -205,7 +205,7 @@
                         </div>
 
                         <button type="submit" class="w-full neu-btn-primary py-3.5 px-6 text-label-lg gap-2">
-                            <span>Lanjut ke Pembayaran</span>
+                            <span>Konfirmasi &amp; Kirim Pesanan</span>
                             <span class="material-symbols-outlined text-[19px]">arrow_forward</span>
                         </button>
                     </div>

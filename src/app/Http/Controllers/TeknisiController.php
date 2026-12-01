@@ -28,6 +28,20 @@ class TeknisiController extends Controller
             $q->where('teknisi_id', $teknisi->id);
         })->where('status_pembayaran', 'paid')->sum('dana_teknisi');
 
+        // Pesanan masuk menunggu konfirmasi teknisi (Terima / Tolak)
+        $incomingOrders = Booking::where('teknisi_id', $teknisi->id)
+            ->where('status_order', 'pending_confirmation')
+            ->with(['customer.user'])
+            ->latest()
+            ->get();
+
+        // Pesanan yang sudah diterima teknisi dan menunggu pembayaran pelanggan via Midtrans
+        $awaitingPaymentOrders = Booking::where('teknisi_id', $teknisi->id)
+            ->where('status_order', 'pending_payment')
+            ->with(['customer.user'])
+            ->latest()
+            ->get();
+
         // Pesanan aktif dan pesanan terbaru
         $activeOrders = Booking::where('teknisi_id', $teknisi->id)
             ->whereIn('status_order', ['paid', 'otw', 'working'])
@@ -43,7 +57,74 @@ class TeknisiController extends Controller
 
         $inactiveDays = $teknisi->getInactiveDays();
 
-        return view('pages.teknisi.dashboard', compact('teknisi', 'totalPendapatan', 'activeOrders', 'recentOrders', 'inactiveDays'));
+        return view('pages.teknisi.dashboard', compact(
+            'teknisi',
+            'totalPendapatan',
+            'incomingOrders',
+            'awaitingPaymentOrders',
+            'activeOrders',
+            'recentOrders',
+            'inactiveDays'
+        ));
+    }
+
+    /**
+     * Mitra teknisi menerima atau menolak pesanan masuk (Activity Diagram: Terima Pesanan? -> Ya / Tidak).
+     */
+    public function respondToOrder(int $bookingId, Request $request)
+    {
+        $teknisi = Auth::user()->teknisi;
+        if (!$teknisi) {
+            abort(403, 'Profil teknisi tidak ditemukan.');
+        }
+
+        $booking = Booking::where('teknisi_id', $teknisi->id)->findOrFail($bookingId);
+
+        if (!$booking->isPendingConfirmation()) {
+            $msg = 'Pesanan ini sudah dikonfirmasi sebelumnya.';
+            if ($request->wantsJson() || $request->ajax()) {
+                return response()->json(['status' => 'error', 'message' => $msg], 422);
+            }
+
+            return back()->with('error', $msg);
+        }
+
+        $validated = $request->validate([
+            'decision' => ['required', 'in:accept,reject'],
+            'alasan_penolakan' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $bookingCode = '#BK-' . str_pad((string) $booking->id, 5, '0', STR_PAD_LEFT);
+
+        if ($validated['decision'] === 'accept') {
+            $booking->update([
+                'status_order' => 'pending_payment',
+                'alasan_penolakan' => null,
+                'responded_at' => now(),
+            ]);
+
+            $msg = "Pesanan {$bookingCode} DITERIMA! Menunggu pelanggan menyelesaikan pembayaran melalui Midtrans.";
+        } else {
+            $reason = trim((string) ($validated['alasan_penolakan'] ?? ''));
+            $booking->update([
+                'status_order' => 'rejected',
+                'alasan_penolakan' => $reason !== '' ? $reason : 'Mitra teknisi sedang tidak tersedia pada jadwal yang dipilih.',
+                'responded_at' => now(),
+            ]);
+
+            $msg = "Pesanan {$bookingCode} DITOLAK. Pelanggan akan menerima notifikasi penolakan.";
+        }
+
+        if ($request->wantsJson() || $request->ajax()) {
+            return response()->json([
+                'status' => 'success',
+                'decision' => $validated['decision'],
+                'status_order' => $booking->status_order,
+                'message' => $msg,
+            ]);
+        }
+
+        return back()->with('success', $msg);
     }
 
     public function toggleStatus(Request $request)

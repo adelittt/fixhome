@@ -91,14 +91,17 @@ class BookingController extends Controller
             'jadwal' => $jadwalDateTime,
             'deskripsi_kerusakan' => $validated['deskripsi_kerusakan'],
             'catatan_perbaikan' => $validated['catatan_perbaikan'] ?? null,
-            'status_order' => 'pending_payment',
+            'status_order' => 'pending_confirmation',
             'jarak_km' => $distance,
             'biaya_layanan' => $biayaLayanan,
             'biaya_jarak' => $biayaJarak,
             'total_biaya' => $totalBiaya,
         ]);
 
-        return redirect()->route('booking.payment', $booking->id);
+        $bookingCode = '#BK-' . str_pad((string) $booking->id, 5, '0', STR_PAD_LEFT);
+
+        return redirect()->route('customer.orders')
+            ->with('success', "Pesanan {$bookingCode} berhasil dikirim ke {$technician->nama_lengkap}! Menunggu konfirmasi teknisi sebelum Anda dapat melanjutkan pembayaran.");
     }
 
     public function showPayment(int $bookingId)
@@ -108,6 +111,16 @@ class BookingController extends Controller
         // Validasi kepemilikan booking
         if ($booking->customer_id !== Auth::user()->customer->id) {
             abort(403, 'Akses tidak diizinkan.');
+        }
+
+        if ($booking->isPendingConfirmation()) {
+            return redirect()->route('customer.orders')
+                ->with('error', 'Pesanan ini masih menunggu konfirmasi dari mitra teknisi. Pembayaran akan terbuka setelah teknisi menerima pesanan.');
+        }
+
+        if ($booking->isRejected()) {
+            return redirect()->route('customer.orders')
+                ->with('error', 'Pesanan ini telah ditolak oleh mitra teknisi. Silakan pilih teknisi lain.');
         }
 
         if ($booking->status_order !== 'pending_payment' && $booking->transaksi?->isPaid()) {
@@ -147,6 +160,14 @@ class BookingController extends Controller
 
         if ($booking->customer_id !== Auth::user()->customer->id) {
             return response()->json(['message' => 'Akses tidak diizinkan.'], 403);
+        }
+
+        if ($booking->isPendingConfirmation()) {
+            return response()->json(['message' => 'Menunggu konfirmasi teknisi sebelum pembayaran dapat diproses.'], 422);
+        }
+
+        if ($booking->isRejected()) {
+            return response()->json(['message' => 'Pesanan ini telah ditolak oleh teknisi.'], 422);
         }
 
         if ($booking->status_order !== 'pending_payment' && $booking->transaksi?->isPaid()) {
@@ -538,6 +559,13 @@ class BookingController extends Controller
 
         if ($booking->customer_id !== Auth::user()->customer->id) {
             abort(403, 'Akses tidak diizinkan.');
+        }
+
+        if ($booking->isPendingConfirmation() || $booking->isRejected()) {
+            return redirect()->route('customer.orders')
+                ->with('error', $booking->isRejected()
+                    ? 'Pesanan ini telah ditolak oleh mitra teknisi.'
+                    : 'Pesanan masih menunggu konfirmasi teknisi sebelum pembayaran dapat dilakukan.');
         }
 
         $validated = $request->validate([
